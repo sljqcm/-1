@@ -18,11 +18,11 @@
  */
 
 // 数据库 Schema 版本 - 修改此值会触发迁移
-// v7：新增分类防环触发器，UPDATE 只监听 parent_id
-export const SCHEMA_VERSION = 'v7';
+// v12：待审核站点按同步分类读取时使用索引
+export const SCHEMA_VERSION = 'v12';
 
 // 上一个数据库 Schema 版本 - 仅用于首次迁移成功后 best-effort 清理旧迁移标记
-export const PREVIOUS_SCHEMA_VERSION = 'v6';
+export const PREVIOUS_SCHEMA_VERSION = 'v11';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
 // v42：TTL 从 30 天缩短到 6 小时。缓存键还带 D1 generation，数据写入后轮换。
@@ -81,11 +81,44 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT
 );
 
+CREATE TABLE IF NOT EXISTS bookmark_sync_clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  source_id TEXT,
+  folder_id TEXT,
+  revision INTEGER NOT NULL DEFAULT 0,
+  lock_token TEXT,
+  lock_until INTEGER NOT NULL DEFAULT 0,
+  last_sync TEXT,
+  create_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS bookmark_sync_folders (
+  sync_key TEXT PRIMARY KEY,
+  category_id INTEGER NOT NULL,
+  sync_data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sync_folders_category ON bookmark_sync_folders(category_id);
+
+CREATE TABLE IF NOT EXISTS bookmark_sync_sites (
+  sync_key TEXT PRIMARY KEY,
+  site_id INTEGER NOT NULL,
+  sync_data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sync_sites_site ON bookmark_sync_sites(site_id);
+
+CREATE TABLE IF NOT EXISTS bookmark_sync_delete_guards (
+  id TEXT PRIMARY KEY,
+  is_current INTEGER NOT NULL CONSTRAINT bookmark_sync_delete_current CHECK (is_current = 1)
+);
+
 CREATE INDEX IF NOT EXISTS idx_sites_catelog_id ON sites(catelog_id);
 CREATE INDEX IF NOT EXISTS idx_sites_sort_order ON sites(sort_order);
 CREATE INDEX IF NOT EXISTS idx_sites_private_sort ON sites(is_private, sort_order);
 CREATE INDEX IF NOT EXISTS idx_sites_catelog_name ON sites(catelog_name);
 CREATE INDEX IF NOT EXISTS idx_sites_url ON sites(url);
+CREATE INDEX IF NOT EXISTS idx_pending_sites_catelog_id ON pending_sites(catelog_id);
 `;
 
 // 字体映射表
